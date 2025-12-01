@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Water Dispenser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        .cup-container {
+            position: relative;
+            width: 120px;
+            height: 160px;
+            border-left: 4px solid #cbd5e1;
+            border-right: 4px solid #cbd5e1;
+            border-bottom: 4px solid #cbd5e1;
+            border-radius: 0 0 15px 15px;
+            margin: 0 auto;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .water {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(to top, #3b82f6, #60a5fa);
+            transition: height 0.5s linear;
+            opacity: 0.8;
+        }
+
+        .water.filling {
+            animation: ripple 2s infinite linear;
+        }
+
+        /* Stream of water falling */
+        .stream {
+            position: absolute;
+            top: -180px; /* Start above */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 10px;
+            height: 180px;
+            background: #60a5fa;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 10;
+        }
+
+        .stream.active {
+            opacity: 1;
+        }
+
+        @keyframes ripple {
+            0% { opacity: 0.8; }
+            50% { opacity: 0.9; }
+            100% { opacity: 0.8; }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-800 to-slate-900 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Machine Interface -->
+    <div class="glass-panel w-full max-w-md rounded-2xl shadow-2xl overflow-hidden relative">
+        
+        <!-- Header -->
+        <div class="bg-blue-600 p-4 text-white flex justify-between items-center">
+            <h1 class="text-xl font-bold"><i class="fas fa-faucet mr-2"></i>AquaPay Smart</h1>
+            <div class="text-xs bg-blue-700 px-2 py-1 rounded">ID: DSP-001</div>
+        </div>
+
+        <!-- Status Screen -->
+        <div class="p-6 text-center space-y-6">
+            
+            <!-- Visualization Area -->
+            <div class="relative h-48 flex items-end justify-center mb-8">
+                <!-- The Nozzle -->
+                <div class="absolute top-0 left-1/2 transform -translate-x-1/2 w-8 h-8 bg-gray-300 rounded-b-lg z-20 shadow-md"></div>
+                <!-- The Stream -->
+                <div id="waterStream" class="stream"></div>
+                
+                <!-- The Cup -->
+                <div class="cup-container">
+                    <div id="waterLevel" class="water"></div>
+                </div>
+            </div>
+
+            <!-- Interaction Area -->
+            <div id="selectionScreen">
+                <h2 class="text-gray-700 font-semibold mb-4">Pilih Ukuran Air</h2>
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <button onclick="selectSize(300, 2000, 3000)" class="size-btn p-3 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition flex flex-col items-center group">
+                        <!-- Icon removed -->
+                        <span class="text-sm font-bold">Kecil</span>
+                        <span class="text-xs text-gray-500">300ml</span>
+                        <span class="text-xs text-blue-600 font-bold mt-1">Rp 500</span>
+                    </button>
+                    <button onclick="selectSize(600, 4000, 5000)" class="size-btn p-3 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition flex flex-col items-center group">
+                        <!-- Icon removed -->
+                        <span class="text-sm font-bold">Sedang</span>
+                        <span class="text-xs text-gray-500">600ml</span>
+                        <span class="text-xs text-blue-600 font-bold mt-1">Rp 1.000</span>
+                    </button>
+                    <button onclick="selectSize(1000, 6000, 7000)" class="size-btn p-3 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition flex flex-col items-center group">
+                        <!-- Icon removed -->
+                        <span class="text-sm font-bold">Besar</span>
+                        <span class="text-xs text-gray-500">1 Liter</span>
+                        <span class="text-xs text-blue-600 font-bold mt-1">Rp 2.000</span>
+                    </button>
+                </div>
+                <div id="selectedInfo" class="hidden text-sm text-gray-600 mb-4 bg-gray-100 p-2 rounded flex justify-between items-center">
+                    <span>Total:</span>
+                    <span id="displayPrice" class="font-bold text-blue-600 text-lg">Rp 0</span>
+                </div>
+                <button id="payBtn" onclick="processPayment()" disabled class="w-full bg-gray-300 text-white font-bold py-3 rounded-xl transition cursor-not-allowed flex items-center justify-center gap-2">
+                    <i class="fas fa-qrcode"></i> <span>Bayar & Isi</span>
+                </button>
+            </div>
+
+            <!-- Payment Loading Screen (Hidden by default) -->
+            <div id="paymentScreen" class="hidden">
+                <div class="flex flex-col items-center justify-center py-4">
+                    <div class="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+                    <p class="text-gray-600 font-semibold">Memproses Pembayaran...</p>
+                    <p class="text-xs text-gray-400 mt-2">Mohon tunggu sebentar</p>
+                </div>
+            </div>
+
+            <!-- Dispensing Screen (Hidden by default) -->
+            <div id="dispensingScreen" class="hidden">
+                <h3 class="text-blue-600 font-bold text-lg animate-pulse">Sedang Mengisi...</h3>
+                <p class="text-sm text-gray-500">Jangan tarik gelas anda.</p>
+                <div class="mt-4 w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+            
+             <!-- Success Screen (Hidden by default) -->
+             <div id="successScreen" class="hidden">
+                <div class="text-green-500 text-5xl mb-2"><i class="fas fa-check-circle"></i></div>
+                <h3 class="text-gray-800 font-bold text-lg">Selesai!</h3>
+                <p class="text-sm text-gray-500 mb-4">Silakan ambil minuman anda.</p>
+                <button onclick="resetMachine()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition">
+                    Isi Lagi
+                </button>
+            </div>
+
+        </div>
+        
+        <!-- Footer Info -->
+        <div class="bg-gray-50 p-3 text-center text-xs text-gray-400 border-t">
+            Sistem Pembayaran Terintegrasi &copy; 2024
+        </div>
+    </div>
+
+    <script>
+        let currentPrice = 0;
+        let fillDuration = 0;
+        let selectedSizeVolume = 0;
+
+        function selectSize(volume, price, duration) {
+            currentPrice = price;
+            fillDuration = duration;
+            selectedSizeVolume = volume;
+
+            // Visual selection logic
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-50');
+                btn.classList.add('border-gray-200');
+            });
+            event.currentTarget.classList.remove('border-gray-200');
+            event.currentTarget.classList.add('border-blue-500', 'bg-blue-50');
+
+            // Update UI
+            document.getElementById('selectedInfo').classList.remove('hidden');
+            document.getElementById('displayPrice').innerText = `Rp ${price.toLocaleString('id-ID')}`;
+            
+            const payBtn = document.getElementById('payBtn');
+            payBtn.disabled = false;
+            payBtn.classList.remove('bg-gray-300', 'cursor-not-allowed');
+            payBtn.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-lg');
+        }
+
+        function processPayment() {
+            // Switch UI to Payment
+            document.getElementById('selectionScreen').classList.add('hidden');
+            document.getElementById('paymentScreen').classList.remove('hidden');
+
+            // Simulate Payment API Call (2 seconds)
+            setTimeout(() => {
+                startDispensing();
+            }, 2000);
+        }
+
+        function startDispensing() {
+            document.getElementById('paymentScreen').classList.add('hidden');
+            document.getElementById('dispensingScreen').classList.remove('hidden');
+
+            const waterEl = document.getElementById('waterLevel');
+            const streamEl = document.getElementById('waterStream');
+            const progressEl = document.getElementById('progressBar');
+
+            // Turn on water visual
+            streamEl.classList.add('active');
+            
+            // Animation logic
+            waterEl.style.transition = `height ${fillDuration}ms linear`;
+            progressEl.style.transition = `width ${fillDuration}ms linear`;
+            
+            // Allow browser paint
+            setTimeout(() => {
+                waterEl.style.height = '85%'; // Fill the cup
+                progressEl.style.width = '100%'; // Progress bar
+            }, 100);
+
+            // Finish dispensing
+            setTimeout(() => {
+                streamEl.classList.remove('active');
+                finishDispensing();
+            }, fillDuration);
+        }
+
+        function finishDispensing() {
+            document.getElementById('dispensingScreen').classList.add('hidden');
+            document.getElementById('successScreen').classList.remove('hidden');
+        }
+
+        function resetMachine() {
+            // Reset Variables
+            currentPrice = 0;
+            fillDuration = 0;
+            
+            // Reset UI Elements
+            document.getElementById('successScreen').classList.add('hidden');
+            document.getElementById('selectionScreen').classList.remove('hidden');
+            document.getElementById('selectedInfo').classList.add('hidden');
+            
+            // Reset Water
+            const waterEl = document.getElementById('waterLevel');
+            waterEl.style.transition = 'none';
+            waterEl.style.height = '0%';
+            
+            // Reset Progress
+            document.getElementById('progressBar').style.width = '0%';
+
+            // Reset Buttons
+            const payBtn = document.getElementById('payBtn');
+            payBtn.disabled = true;
+            payBtn.classList.add('bg-gray-300', 'cursor-not-allowed');
+            payBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700', 'shadow-lg');
+
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-50');
+                btn.classList.add('border-gray-200');
+            });
+        }
+    </script>
+</body>
+</html>
